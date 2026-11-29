@@ -69,6 +69,14 @@ Config.RideAnim = {
 Config.NoHelmet     = true   -- don't auto-equip a motorbike helmet on the scooter
 Config.InstantMount = false  -- true = teleport onto the deck (not recommended: GTA leaves the bike on its stand)
 
+-- Stability: no wheelies / stoppies, keeps the scooter upright, and puts it back on the
+-- road if it ever sinks through the ground (the custom model has a thin collision shape).
+Config.Stability = {
+    enabled   = true,
+    maxPitch  = 12.0,   -- degrees nose up/down before the scooter is levelled again
+    fallDepth = 1.0,    -- metres below the ground before it is rescued
+}
+
 Config.Kickstand = { enabled = true, downExtra = 1, upExtra = 2 }
 
 -- Give keys / set fuel (edit for your key & fuel resources)

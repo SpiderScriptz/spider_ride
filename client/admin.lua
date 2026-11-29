@@ -69,6 +69,10 @@ end
 --- Interactive placement. Returns vec4 (pad position on the ground + heading) or nil.
 function SR.place(start)
     if placing then return end
+    if not SR.modelsReady() then
+        lib.notify({ type = 'error', description = 'Dock models are not loaded. Rejoin the server (needed after restarting spider_ride).' })
+        return
+    end
     placing = true
     local base = start and vec3(start.x, start.y, start.z) or GetEntityCoords(cache.ped)
     -- new docks start square to the map, not at the player's random facing angle

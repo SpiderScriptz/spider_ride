@@ -22,7 +22,27 @@ function SR.find(id)
     for _, d in ipairs(SR.list()) do if d.id == id then return d end end
 end
 
+--- True once every dock prop is registered by the game (stream/spider_ride.ytyp).
+--- After `restart spider_ride` while connected they can be missing until you rejoin.
+local warnedModels = false
+function SR.modelsReady()
+    local list = { M.pad, M.box, M.door }
+    for _, a in ipairs(M.arms) do list[#list + 1] = a end
+    for _, m in ipairs(list) do
+        if not IsModelInCdimage(m) or not IsModelValid(m) then
+            if not warnedModels then
+                warnedModels = true
+                print('^3[spider_ride] dock models are not loaded yet - waiting (rejoin if this was a resource restart)^0')
+            end
+            return false
+        end
+    end
+    warnedModels = false
+    return true
+end
+
 local function spawnProp(model, pos, heading)
+    if not IsModelInCdimage(model) or not IsModelValid(model) then return nil end
     lib.requestModel(model, 10000)
     local e = CreateObjectNoOffset(model, pos.x, pos.y, pos.z, false, false, false)
     FreezeEntityPosition(e, true)
@@ -117,7 +137,18 @@ end
 -- spawn / despawn
 -- ---------------------------------------------------------------------------
 local function spawnDock(d)
-    if d.ents.pad then return end
+    if d.ents.pad or d.waiting then return end
+    if not SR.modelsReady() then
+        -- retry every 2 s while the player is still near the dock
+        d.waiting = true
+        CreateThread(function()
+            while d.waiting and not SR.modelsReady() do Wait(2000) end
+            local near = d.waiting
+            d.waiting = false
+            if near then spawnDock(d) end
+        end)
+        return
+    end
     local c = d.cfg.coords
     local base, h = vec3(c.x, c.y, c.z), c.w
     d.ents.pad = spawnProp(M.pad, base, h)
@@ -136,6 +167,7 @@ local function removeDisplay(d)
 end
 
 local function despawnDock(d)
+    d.waiting = false
     d.running = false
     removeDisplay(d)
     if not d.ents.pad then return end
@@ -510,6 +542,72 @@ CreateThread(function()
             end
         end
         Wait(sleep)
+    end
+end)
+
+-- ---------------------------------------------------------------------------
+-- stability: no wheelies, stay upright, never fall through the road
+-- ---------------------------------------------------------------------------
+local function groundZ(p)
+    local ok, z = GetGroundZFor_3dCoord(p.x, p.y, p.z + 4.0, false)
+    return ok and z or nil
+end
+
+CreateThread(function()
+    local lastSafe, lastSafeH
+    while true do
+        local sleep = 500
+        local st = Config.Stability
+        local ped = cache.ped
+        local veh = GetVehiclePedIsIn(ped, false)
+        if st and st.enabled and isScooter(veh) and GetPedInVehicleSeat(veh, -1) == ped then
+            sleep = 0
+            -- lean back / forward = wheelie / stoppie on GTA bikes: block it
+            DisableControlAction(0, 60, true)   -- INPUT_VEH_MOVE_UD
+            DisableControlAction(0, 61, true)   -- INPUT_VEH_MOVE_UP_ONLY (lean forward)
+            DisableControlAction(0, 62, true)   -- INPUT_VEH_MOVE_DOWN_ONLY (lean back)
+            SetPedCanBeKnockedOffVehicle(ped, 1)  -- don't fall off from small bumps
+
+            local pos = GetEntityCoords(veh)
+            local rot = GetEntityRotation(veh, 2)
+            local gz = groundZ(pos)
+
+            -- nose too high or low: level it, keep heading and speed
+            if math.abs(rot.x) > st.maxPitch and not IsEntityInAir(veh) then
+                local v = GetEntityVelocity(veh)
+                SetEntityRotation(veh, 0.0, rot.y, rot.z, 2, true)
+                SetEntityVelocity(veh, v.x, v.y, math.min(v.z, 0.0))
+            end
+
+            if gz and pos.z < gz - st.fallDepth and lastSafe then
+                -- sank through the ground: put it back where it last stood
+                SetEntityCoords(veh, lastSafe.x, lastSafe.y, lastSafe.z + 0.3, false, false, false, false)
+                SetEntityHeading(veh, lastSafeH)
+                SetEntityVelocity(veh, 0.0, 0.0, 0.0)
+                SetVehicleOnGroundProperly(veh)
+            elseif gz and math.abs(pos.z - gz) < 1.2 and IsVehicleOnAllWheels(veh) then
+                lastSafe, lastSafeH = pos, GetEntityHeading(veh)
+            end
+        end
+        Wait(sleep)
+    end
+end)
+
+-- a parked or abandoned rental that sank (rider thrown off) is lifted back up too
+CreateThread(function()
+    while true do
+        Wait(1000)
+        local st = Config.Stability
+        local v = myScooter()
+        if st and st.enabled and v and IsVehicleSeatFree(v, -1) and NetworkHasControlOfEntity(v) then
+            local p = GetEntityCoords(v)
+            local gz = groundZ(p)
+            if gz and p.z < gz - st.fallDepth then
+                SetEntityCoords(v, p.x, p.y, gz + 0.5, false, false, false, false)
+                SetEntityVelocity(v, 0.0, 0.0, 0.0)
+                SetVehicleOnGroundProperly(v)
+            end
+        end
     end
 end)
 

@@ -1,18 +1,18 @@
 [
     {
-        "blip": true,
-        "enabled": true,
-        "coords": {
-            "z": 29.28786277770996,
-            "y": -808.5934448242188,
-            "x": 241.63290405273438,
-            "w": 335.0
-        },
-        "label": "Legion Square",
-        "maxStock": 8,
         "perMinute": 10,
+        "enabled": true,
+        "maxStock": 8,
+        "blip": true,
+        "coords": {
+            "y": -811.1604614257813,
+            "z": 29.23551177978515,
+            "w": 335.0,
+            "x": 240.1555938720703
+        },
         "unlockFee": 50,
+        "stock": 7,
         "id": "legion_square",
-        "stock": 8
+        "label": "Legion Square"
     }
 ]

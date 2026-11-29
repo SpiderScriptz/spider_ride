@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'spider_ride'
 description 'Spider Ride - e-scooter rental docks with in-game configurator (Qbox)'
-version '1.4.1'
+version '1.5.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
